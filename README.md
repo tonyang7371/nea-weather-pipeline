@@ -10,7 +10,7 @@ Open PowerShell in this folder and run:
 python .\nea_weather_pipeline.py
 ```
 
-The first run creates `data\nea_weather.sqlite` and `dashboard.html`. Open `dashboard.html` in a browser to see the latest saved forecast for each area. Later runs add another timestamped snapshot to SQLite and refresh the dashboard.
+The first run creates `data\nea_weather.sqlite` and `dashboard.html`. Open `dashboard.html` in a browser to see each area. The page then fetches the latest forecast from data.gov.sg. Later runs add another timestamped snapshot to SQLite and refresh the saved copy in the file.
 
 To run the refresh with the installed Node runtime instead of Python:
 
@@ -31,7 +31,7 @@ python .\nea_weather_pipeline.py --db .\data\weather.sqlite --dashboard .\dashbo
 1. **Extract:** request `https://api-open.data.gov.sg/v2/real-time/api/two-hr-forecast`.
 2. **Transform:** pair each area forecast with its validity period and location coordinates.
 3. **Load:** save one row per area and fetch time in SQLite. Re-running is safe; snapshots are retained for simple trend/history analysis.
-4. **Present:** rebuild a responsive HTML forecast-card dashboard from the newest saved row for each area. Cards stay the default. A Cards / Map control switches to a map of Singapore with each area's forecast at its NEA location, and the browser remembers the last choice. The page reloads once an hour when left open in a browser.
+4. **Present:** rebuild a responsive HTML forecast-card dashboard from the newest saved row for each area. Cards stay the default. A Cards / Map control switches to a map of Singapore with each area's forecast at its NEA location, and the browser remembers the last choice. When the page opens it fetches the latest forecast from data.gov.sg, refreshes about every 30 minutes, and has a Refresh button. If that request fails, the saved forecast stays on the page.
 
 The API is public and does not need an API key for this example. NEA says the dataset is updated every 30 minutes, with possible ad-hoc updates. For a practical use case, run this periodically to make a simple forecast history for planning outdoor activities or comparing forecast changes. Forecasts are not observed weather measurements.
 
