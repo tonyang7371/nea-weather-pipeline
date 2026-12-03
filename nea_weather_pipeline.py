@@ -8,7 +8,7 @@ import html
 import json
 import sqlite3
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.error import URLError
 from urllib.request import Request, urlopen
@@ -51,6 +51,14 @@ MAP_CSS = """
     .leaflet-tooltip { padding: 4px 8px; border: 0; border-radius: 8px; background: #102a43; color: #fff; font: 12px/1.35 Inter, system-ui, sans-serif; box-shadow: none; }
     .leaflet-tooltip-top::before { border-top-color: #102a43; }
     .map-fallback { margin: auto; padding: 28px 18px; color: var(--muted); text-align: center; }
+    .refresh-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-top: 16px; }
+    .refresh { min-height: 36px; padding: 7px 14px; border: 1px solid rgba(255,255,255,.4); border-radius: 999px; background: rgba(255,255,255,.14); color: #fff; font: inherit; font-size: 13px; font-weight: 650; cursor: pointer; }
+    .refresh:hover { background: rgba(255,255,255,.24); }
+    .refresh:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+    .refresh[aria-busy="true"] { cursor: progress; opacity: .75; }
+    .refresh-note { color: #d7efe9; font-size: 13px; }
+    .refresh-note.error { color: #ffe3a3; }
+    .stat-unit { font-size: 13px; color: #8296a8; font-weight: 600; }
     @media (max-width: 650px) {
       .view-toggle { width: 100%; }
       .view-btn { flex: 1; }
@@ -60,16 +68,24 @@ MAP_CSS = """
 MAP_SCRIPT = """
 const search = document.getElementById('search');
 const rainFilter = document.getElementById('rain-filter');
-const cards = [...document.querySelectorAll('.area-card, .card')];
+let cards = [...document.querySelectorAll('.area-card, .card')];
 const count = document.getElementById('result-count');
 const grid = document.getElementById('forecast-grid');
 const mapPanel = document.getElementById('map-panel');
 const cardsBtn = document.getElementById('view-cards');
 const mapBtn = document.getElementById('view-map');
+const refreshBtn = document.getElementById('refresh-btn');
+const refreshNote = document.getElementById('refresh-note');
 const VIEW_KEY = 'nea-dashboard-view';
+const API_URL = 'https://api-open.data.gov.sg/v2/real-time/api/two-hr-forecast';
+const REFRESH_MS = 30 * 60 * 1000;
 let rainyOnly = false;
 let map = null;
 let layer = null;
+let mapFitted = false;
+let refreshing = false;
+let liveShown = false;
+let lastAttempt = 0;
 
 function storedView() {
   try { return localStorage.getItem(VIEW_KEY); } catch (error) { return null; }
@@ -81,6 +97,34 @@ function escapeMarker(value) {
   return String(value).replace(/[&<>"']/g, function (ch) {
     return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch];
   });
+}
+function weatherIcon(forecast) {
+  const normalized = String(forecast || '').toLowerCase();
+  if (/thunder|rain|shower|drizzle/.test(normalized)) return ['🌧️', 'rain'];
+  if (normalized.includes('cloud') || normalized.includes('overcast')) return ['⛅', 'cloud'];
+  if (normalized.includes('wind') || normalized.includes('haze')) return ['🌬️', 'wind'];
+  if (normalized.includes('fair') || normalized.includes('sun')) return ['☀️', 'sun'];
+  return ['🌤️', 'default'];
+}
+function formatHm(value) {
+  const date = value ? new Date(value) : new Date();
+  if (Number.isNaN(date.getTime())) return '—';
+  return new Intl.DateTimeFormat('en-SG', {
+    timeZone: 'Asia/Singapore',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23'
+  }).format(date);
+}
+function formatClock(value) {
+  const date = value ? new Date(value) : null;
+  if (!date || Number.isNaN(date.getTime())) return '—';
+  return new Intl.DateTimeFormat('en-SG', {
+    timeZone: 'Asia/Singapore',
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true
+  }).format(date);
 }
 function markerFor(card) {
   if (Object.prototype.hasOwnProperty.call(card, '_marker')) return card._marker;
@@ -140,6 +184,24 @@ function updateCards() {
   count.textContent = 'Showing ' + visible + ' of ' + cards.length + ' areas';
   syncMarkers();
 }
+function redrawMarkers(fit) {
+  if (!map || !layer) return;
+  layer.clearLayers();
+  const bounds = [];
+  for (const card of cards) {
+    const marker = markerFor(card);
+    if (marker) bounds.push(marker.getLatLng());
+  }
+  syncMarkers();
+  if (fit && bounds.length) {
+    map.fitBounds(bounds, { padding: [28, 28], maxZoom: 12 });
+    mapFitted = true;
+  } else if (fit && !mapFitted) {
+    map.setView([1.3521, 103.8198], 11);
+    mapFitted = true;
+  }
+  map.invalidateSize();
+}
 function ensureMap() {
   const mapEl = document.getElementById('wx-map');
   if (!window.L) {
@@ -158,14 +220,7 @@ function ensureMap() {
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
     }).addTo(map);
     layer = L.layerGroup().addTo(map);
-    const bounds = [];
-    for (const card of cards) {
-      const marker = markerFor(card);
-      if (marker) bounds.push(marker.getLatLng());
-    }
-    if (bounds.length) map.fitBounds(bounds, { padding: [28, 28], maxZoom: 12 });
-    else map.setView([1.3521, 103.8198], 11);
-    syncMarkers();
+    redrawMarkers(true);
   }
   map.invalidateSize();
   requestAnimationFrame(function () { map.invalidateSize(); });
@@ -182,6 +237,94 @@ function showView(view, persist) {
   if (persist) storeView(useMap ? 'map' : 'cards');
   if (useMap) ensureMap();
 }
+function cardMarkup(row, validLabel) {
+  const iconPair = weatherIcon(row.forecast);
+  const icon = iconPair[0];
+  const kind = iconPair[1];
+  const area = row.area || '';
+  const forecast = row.forecast || '';
+  const lat = Number(row.latitude);
+  const lng = Number(row.longitude);
+  const coords = Number.isFinite(lat) && Number.isFinite(lng) ? ' data-lat="' + lat + '" data-lng="' + lng + '"' : '';
+  const attrs = ' data-area="' + escapeMarker(area.toLowerCase()) + '" data-forecast="' + escapeMarker(forecast.toLowerCase()) + '" data-label="' + escapeMarker(area) + '" data-condition="' + escapeMarker(forecast) + '"' + coords;
+  if (document.body.dataset.cards === 'compact') {
+    return '<article class="card"' + attrs + '><div class="cardtop"><span class="icon ' + kind + '" aria-hidden="true">' + icon + '</span><span class="tag">AREA FORECAST</span></div><h3>' + escapeMarker(area) + '</h3><p>' + escapeMarker(forecast) + '</p><small>Valid until <b>' + escapeMarker(validLabel) + '</b></small></article>';
+  }
+  return '<article class="area-card"' + attrs + '><div class="card-top"><span class="weather-icon ' + kind + '" aria-hidden="true">' + icon + '</span><span class="area-tag">AREA FORECAST</span></div><h3>' + escapeMarker(area) + '</h3><p class="condition">' + escapeMarker(forecast) + '</p><p class="card-foot">Valid until <strong>' + escapeMarker(validLabel) + '</strong></p></article>';
+}
+function replaceForecast(areas, validLabel) {
+  grid.innerHTML = areas.length ? areas.map(function (row) { return cardMarkup(row, validLabel); }).join('') : '<p class="empty">No forecast data.</p>';
+  cards = [...grid.querySelectorAll('.area-card, .card')];
+  updateCards();
+  redrawMarkers(false);
+}
+function setNote(text, kind) {
+  refreshNote.textContent = text;
+  refreshNote.className = 'refresh-note' + (kind ? ' ' + kind : '');
+  refreshBtn.disabled = kind === 'loading';
+  refreshBtn.setAttribute('aria-busy', kind === 'loading' ? 'true' : 'false');
+}
+function paintSummary(areas, when, validLabel) {
+  const rain = areas.filter(function (row) { return weatherIcon(row.forecast)[1] === 'rain'; }).length;
+  document.getElementById('area-count').textContent = String(areas.length);
+  const rainEl = document.getElementById('rain-count');
+  if (document.body.dataset.cards === 'compact') rainEl.textContent = rain + ' areas';
+  else rainEl.innerHTML = String(rain) + ' <span class="stat-unit">areas</span>';
+  document.getElementById('updated-at').textContent = 'Updated ' + formatHm(when) + ' (SGT)';
+  document.getElementById('updated-at').dataset.source = liveShown ? 'live' : 'saved';
+  document.getElementById('snapshot-label').textContent = formatHm(when) + ' SGT';
+  const validLine = document.getElementById('valid-line');
+  validLine.textContent = (document.body.dataset.cards === 'compact' ? 'Valid until ' : 'Forecast valid until ') + validLabel;
+}
+function applyPayload(payload, stamp) {
+  const data = payload.data || {};
+  const item = (data.items || [])[0] || {};
+  const coordinates = new Map((data.area_metadata || []).map(function (area) {
+    return [area.name, area.label_location || {}];
+  }));
+  const areas = (item.forecasts || []).map(function (row) {
+    const point = coordinates.get(row.area) || {};
+    return { area: row.area || '', forecast: row.forecast || '', latitude: point.latitude, longitude: point.longitude };
+  }).filter(function (row) { return row.area; }).sort(function (a, b) { return a.area.localeCompare(b.area); });
+  if (!areas.length) throw new Error('No forecasts');
+  const validLabel = formatClock(item.valid_period && item.valid_period.end);
+  const when = item.update_timestamp || stamp;
+  replaceForecast(areas, validLabel);
+  liveShown = true;
+  paintSummary(areas, when, validLabel);
+  document.getElementById('updated-at').dataset.source = 'live';
+}
+function restoreEmbedded() {
+  if (cards.length) return;
+  const embedded = document.getElementById('embedded-forecast');
+  if (!embedded) return;
+  const saved = JSON.parse(embedded.textContent);
+  const areas = saved.areas || [];
+  const validLabel = formatClock(saved.validUntil);
+  replaceForecast(areas, validLabel);
+  paintSummary(areas, saved.updatedAt, validLabel);
+}
+async function refreshForecast() {
+  if (refreshing) return;
+  refreshing = true;
+  lastAttempt = Date.now();
+  setNote('Refreshing…', 'loading');
+  try {
+    const response = await fetch(API_URL, { cache: 'no-store' });
+    if (!response.ok) throw new Error('HTTP ' + response.status);
+    const payload = await response.json();
+    if (!payload || payload.code !== 0) throw new Error((payload && payload.errorMsg) || 'API error');
+    applyPayload(payload, new Date().toISOString());
+    setNote('', '');
+  } catch (error) {
+    try { restoreEmbedded(); } catch (restoreError) {}
+    setNote(liveShown ? 'Could not refresh. Showing the last update.' : 'Could not refresh. Showing the saved forecast.', 'error');
+  } finally {
+    refreshing = false;
+    refreshBtn.disabled = false;
+    refreshBtn.setAttribute('aria-busy', 'false');
+  }
+}
 search.addEventListener('input', updateCards);
 rainFilter.addEventListener('click', function () {
   rainyOnly = !rainyOnly;
@@ -191,8 +334,33 @@ rainFilter.addEventListener('click', function () {
 });
 cardsBtn.addEventListener('click', function () { showView('cards', true); });
 mapBtn.addEventListener('click', function () { showView('map', true); });
+refreshBtn.addEventListener('click', refreshForecast);
+document.addEventListener('visibilitychange', function () {
+  if (document.visibilityState === 'visible' && Date.now() - lastAttempt >= REFRESH_MS) refreshForecast();
+});
 showView(document.documentElement.classList.contains('view-map') || storedView() === 'map' ? 'map' : 'cards', false);
+refreshForecast();
+setInterval(refreshForecast, REFRESH_MS);
+
 """
+
+
+SGT = timezone(timedelta(hours=8))
+
+
+def format_sgt_hm(value: str) -> str:
+    try:
+        return datetime.fromisoformat(value).astimezone(SGT).strftime("%H:%M")
+    except (ValueError, TypeError):
+        return "—"
+
+
+def format_sgt_clock(value: str) -> str:
+    try:
+        moment = datetime.fromisoformat(value).astimezone(SGT)
+        return f"{int(moment.strftime('%I'))}:{moment.strftime('%M')} {moment.strftime('%p').lower()}"
+    except (ValueError, TypeError):
+        return "—"
 
 
 def fetch_forecast() -> dict:
@@ -244,15 +412,17 @@ def build_dashboard(db_path: Path, output_path: Path) -> int:
             JOIN (SELECT area, MAX(fetched_at) AS latest FROM forecasts GROUP BY area) latest
             ON latest.area=f.area AND latest.latest=f.fetched_at ORDER BY f.area""").fetchall()
     latest_raw = rows[0]["fetched_at"] if rows else ""
-    try:
-        latest = datetime.fromisoformat(latest_raw).astimezone().strftime("%A, %d %b · %I:%M %p").replace(", 0", ", ")
-    except (ValueError, TypeError):
-        latest = "No data yet"
-    valid_until = rows[0]["valid_end"] if rows else ""
-    try:
-        valid_until = datetime.fromisoformat(valid_until).astimezone().strftime("%I:%M %p")
-    except (ValueError, TypeError):
-        valid_until = "—"
+    updated_hm = format_sgt_hm(latest_raw) if latest_raw else "—"
+    valid_raw = rows[0]["valid_end"] if rows else ""
+    valid_until = format_sgt_clock(valid_raw) if valid_raw else "—"
+    embedded = json.dumps({
+        "updatedAt": latest_raw,
+        "validUntil": valid_raw,
+        "areas": [{
+            "area": row["area"], "forecast": row["forecast"],
+            "latitude": row["latitude"], "longitude": row["longitude"],
+        } for row in rows],
+    }, ensure_ascii=False).replace("<", "\\u003c").replace("${", "\\u0024{")
 
     def weather_icon(forecast: str) -> tuple[str, str]:
         normalized = forecast.lower()
@@ -291,7 +461,6 @@ def build_dashboard(db_path: Path, output_path: Path) -> int:
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="refresh" content="3600">
   <meta name="description" content="Latest 2-hour weather forecast across Singapore, from NEA via data.gov.sg.">
   <title>Singapore Weather · NEA 2-hour forecast</title>
   <link rel="stylesheet" href="{LEAFLET_CSS}" integrity="{LEAFLET_CSS_SRI}" crossorigin="anonymous">
@@ -347,19 +516,20 @@ def build_dashboard(db_path: Path, output_path: Path) -> int:
     try {{ if (localStorage.getItem('nea-dashboard-view') === 'map') document.documentElement.classList.add('view-map'); }} catch (e) {{}}
   </script>
 </head>
-<body>
+<body data-cards="full">
   <main class="page">
     <div class="topline"><div class="brand"><span class="brand-mark" aria-hidden="true">☁</span> SINGAPORE WEATHER</div><div class="source">Official NEA forecast · data.gov.sg</div></div>
     <section class="hero" aria-labelledby="title">
       <p class="eyebrow">Local forecast · next 2 hours</p>
       <h1 id="title">A quick look at the weather across Singapore.</h1>
       <p class="hero-copy">Area-by-area conditions from the latest NEA forecast snapshot.</p>
-      <div class="hero-meta"><span>Updated {html.escape(latest)}</span><span>Forecast valid until {html.escape(valid_until)}</span></div>
+      <div class="hero-meta"><span id="updated-at" data-source="saved">Updated {html.escape(updated_hm)} (SGT)</span><span id="valid-line">Forecast valid until {html.escape(valid_until)}</span></div>
+      <div class="refresh-row"><button class="refresh" id="refresh-btn" type="button">Refresh</button><span id="refresh-note" class="refresh-note" role="status" aria-live="polite"></span></div>
     </section>
     <section class="stats" aria-label="Forecast summary">
-      <div class="stat"><div class="stat-label">Areas covered</div><div class="stat-value">{len(rows)}</div></div>
-      <div class="stat"><div class="stat-label">Rain or showers forecast</div><div class="stat-value">{rain_count} <span style="font-size:13px;color:#8296a8;font-weight:600">areas</span></div></div>
-      <div class="stat"><div class="stat-label">Snapshot saved</div><div class="stat-value" style="font-size:18px">{html.escape(latest)}</div></div>
+      <div class="stat"><div class="stat-label">Areas covered</div><div class="stat-value" id="area-count">{len(rows)}</div></div>
+      <div class="stat"><div class="stat-label">Rain or showers forecast</div><div class="stat-value" id="rain-count">{rain_count} <span class="stat-unit">areas</span></div></div>
+      <div class="stat"><div class="stat-label">Updated</div><div class="stat-value" id="snapshot-label" style="font-size:18px">{html.escape(updated_hm)} SGT</div></div>
     </section>
     <section aria-labelledby="areas-title">
       <div class="section-head"><div><h2 id="areas-title">Forecast by area</h2><p class="section-note">Search for an area or filter to rainy conditions.</p></div>
@@ -380,6 +550,7 @@ def build_dashboard(db_path: Path, output_path: Path) -> int:
     </section>
     <footer><span>Source: National Environment Agency via data.gov.sg</span><span>Forecasts describe expected conditions; they are not live sensor readings.</span></footer>
   </main>
+  <script type="application/json" id="embedded-forecast">{embedded}</script>
   <script src="{LEAFLET_JS}" integrity="{LEAFLET_JS_SRI}" crossorigin="anonymous"></script>
   <script>
     {MAP_SCRIPT}

@@ -1,5 +1,5 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="3600"><meta name="description" content="Latest NEA 2-hour forecast for Singapore.">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Latest NEA 2-hour forecast for Singapore.">
 <title>Singapore Weather · NEA 2-hour forecast</title><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous"><style>
 :root{color-scheme:light;--ink:#102a43;--muted:#627d98;--line:#e3ebf2;--teal:#117c78}*{box-sizing:border-box}body{margin:0;background:#f3f7fa;color:var(--ink);font:15px/1.5 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}.page{width:min(1180px,calc(100% - 40px));margin:auto;padding:32px 0 48px}.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:24px}.brand{font-weight:800;letter-spacing:.03em}.brand i{font-style:normal;display:inline-grid;place-items:center;width:36px;height:36px;margin-right:9px;border-radius:12px;background:#d8f0ec;color:var(--teal)}.muted{color:var(--muted);font-size:12px}.hero{padding:34px 38px;border-radius:24px;color:white;background:radial-gradient(ellipse at 88% 15%,rgba(95,212,195,.35),transparent 33%),linear-gradient(115deg,#102a43,#155e75 70%,#117c78);box-shadow:0 16px 38px #102a4326}.eyebrow{color:#a9e5d9;font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase}h1{margin:8px 0;font-size:clamp(30px,5vw,46px);line-height:1.08;letter-spacing:-.04em}.hero p{color:#d3e5ed}.meta{display:flex;gap:22px;flex-wrap:wrap;color:#e0edf2;font-size:13px;margin-top:20px}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:18px 0 30px}.stat{padding:16px 20px;border:1px solid var(--line);border-radius:17px;background:white;box-shadow:0 4px 16px #102a4309}.stat span{display:block;color:var(--muted);font-size:12px}.stat strong{display:block;margin-top:4px;font-size:23px}.head{display:flex;justify-content:space-between;align-items:end;gap:18px;margin-bottom:14px}h2{margin:0;font-size:22px}.tools{display:flex;gap:9px}.search,.filter{padding:10px 13px;border:1px solid #d7e2eb;border-radius:11px;background:white;color:var(--ink);font:inherit}.search{width:220px}.filter{cursor:pointer}.filter.active{border-color:var(--teal);background:#e4f4f1}.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px}.card{min-height:163px;padding:16px;border:1px solid var(--line);border-radius:17px;background:white;box-shadow:0 4px 14px #102a4309;transition:transform .16s,box-shadow .16s}.card:hover{transform:translateY(-2px);box-shadow:0 9px 22px #102a4317}.cardtop{display:flex;align-items:center;justify-content:space-between}.icon{display:grid;place-items:center;width:42px;height:42px;border-radius:14px;background:#edf5fb;font-size:24px}.icon.rain{background:#e7f0fb}.icon.sun{background:#fff5db}.icon.cloud{background:#eaf4f5}.icon.wind{background:#e9f4ef}.tag{color:#8296a8;font-size:9px;font-weight:800;letter-spacing:.12em}h3{margin:13px 0 1px;font-size:16px}.card p{min-height:23px;margin:0;color:#42627a;font-size:13px}.card small{display:block;margin-top:13px;padding-top:9px;border-top:1px solid #eef2f6;color:#8296a8}.card b{color:#506b80}footer{display:flex;justify-content:space-between;gap:14px;margin-top:24px;padding-top:15px;border-top:1px solid var(--line);color:#8296a8;font-size:11px}@media(max-width:900px){.grid{grid-template-columns:repeat(3,1fr)}}@media(max-width:650px){.page{width:calc(100% - 26px);padding-top:20px}.hero{padding:25px 22px}.stats{gap:8px}.stat{padding:13px}.stat strong{font-size:19px}.head{align-items:stretch;flex-direction:column}.tools{width:100%}.search{flex:1;min-width:0}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.card{padding:13px}footer{flex-direction:column}}@media(max-width:390px){.stats,.grid{grid-template-columns:1fr}}@media(prefers-reduced-motion:reduce){*{transition:none!important}}
 
@@ -35,20 +35,29 @@
     .leaflet-tooltip { padding: 4px 8px; border: 0; border-radius: 8px; background: #102a43; color: #fff; font: 12px/1.35 Inter, system-ui, sans-serif; box-shadow: none; }
     .leaflet-tooltip-top::before { border-top-color: #102a43; }
     .map-fallback { margin: auto; padding: 28px 18px; color: var(--muted); text-align: center; }
+    .refresh-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-top: 16px; }
+    .refresh { min-height: 36px; padding: 7px 14px; border: 1px solid rgba(255,255,255,.4); border-radius: 999px; background: rgba(255,255,255,.14); color: #fff; font: inherit; font-size: 13px; font-weight: 650; cursor: pointer; }
+    .refresh:hover { background: rgba(255,255,255,.24); }
+    .refresh:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+    .refresh[aria-busy="true"] { cursor: progress; opacity: .75; }
+    .refresh-note { color: #d7efe9; font-size: 13px; }
+    .refresh-note.error { color: #ffe3a3; }
+    .stat-unit { font-size: 13px; color: #8296a8; font-weight: 600; }
     @media (max-width: 650px) {
       .view-toggle { width: 100%; }
       .view-btn { flex: 1; }
       .map-panel { height: 70vh; min-height: 420px; }
     }
 </style>
-<script>try { if (localStorage.getItem('nea-dashboard-view') === 'map') document.documentElement.classList.add('view-map'); } catch (e) {}</script></head><body><main class="page"><div class="top"><div class="brand"><i aria-hidden="true">☁</i>SINGAPORE WEATHER</div><div class="muted">Official NEA forecast · data.gov.sg</div></div>
-<section class="hero"><div class="eyebrow">Local forecast · next 2 hours</div><h1>Weather across Singapore</h1><p>Area-by-area conditions from the latest NEA forecast snapshot.</p><div class="meta"><span>Updated Thursday, 3 Dec, 11:42 am</span><span>Valid until 1:30 pm</span></div></section>
-<section class="stats"><div class="stat"><span>Areas covered</span><strong>47</strong></div><div class="stat"><span>Rain or showers forecast</span><strong>7 areas</strong></div><div class="stat"><span>Snapshot saved</span><strong style="font-size:16px">Thursday, 3 Dec, 11:42 am</strong></div></section>
+<script>try { if (localStorage.getItem('nea-dashboard-view') === 'map') document.documentElement.classList.add('view-map'); } catch (e) {}</script></head><body data-cards="compact"><main class="page"><div class="top"><div class="brand"><i aria-hidden="true">☁</i>SINGAPORE WEATHER</div><div class="muted">Official NEA forecast · data.gov.sg</div></div>
+<section class="hero"><div class="eyebrow">Local forecast · next 2 hours</div><h1>Weather across Singapore</h1><p>Area-by-area conditions from the latest NEA forecast snapshot.</p><div class="meta"><span id="updated-at" data-source="saved">Updated 11:56 (SGT)</span><span id="valid-line">Valid until 1:30 pm</span></div>
+<div class="refresh-row"><button class="refresh" id="refresh-btn" type="button">Refresh</button><span id="refresh-note" class="refresh-note" role="status" aria-live="polite"></span></div></section>
+<section class="stats"><div class="stat"><span>Areas covered</span><strong id="area-count">47</strong></div><div class="stat"><span>Rain or showers forecast</span><strong id="rain-count">0 areas</strong></div><div class="stat"><span>Updated</span><strong id="snapshot-label" style="font-size:16px">11:56 SGT</strong></div></section>
 <section><div class="head"><div><h2>Forecast by area</h2><div class="muted">Search for an area or filter to rainy conditions.</div></div><div class="tools"><input class="search" id="search" type="search" placeholder="Search areas…" aria-label="Search areas"><button class="filter" id="rain-filter" type="button" aria-pressed="false">☂ Rain only</button></div></div>
 <div class="view-row"><div class="view-toggle" role="group" aria-label="Dashboard view"><button class="view-btn active" id="view-cards" type="button" aria-pressed="true">Cards</button><button class="view-btn" id="view-map" type="button" aria-pressed="false">Map</button></div></div>
-<div class="grid" id="forecast-grid"><article class="card" data-area="ang mo kio" data-forecast="showers" data-label="Ang Mo Kio" data-condition="Showers" data-lat="1.375" data-lng="103.839">
-      <div class="cardtop"><span class="icon rain" aria-hidden="true">🌧️</span><span class="tag">AREA FORECAST</span></div>
-      <h3>Ang Mo Kio</h3><p>Showers</p><small>Valid until <b>1:30 pm</b></small></article>
+<div class="grid" id="forecast-grid"><article class="card" data-area="ang mo kio" data-forecast="partly cloudy (day)" data-label="Ang Mo Kio" data-condition="Partly Cloudy (Day)" data-lat="1.375" data-lng="103.839">
+      <div class="cardtop"><span class="icon cloud" aria-hidden="true">⛅</span><span class="tag">AREA FORECAST</span></div>
+      <h3>Ang Mo Kio</h3><p>Partly Cloudy (Day)</p><small>Valid until <b>1:30 pm</b></small></article>
 <article class="card" data-area="bedok" data-forecast="partly cloudy (day)" data-label="Bedok" data-condition="Partly Cloudy (Day)" data-lat="1.321" data-lng="103.924">
       <div class="cardtop"><span class="icon cloud" aria-hidden="true">⛅</span><span class="tag">AREA FORECAST</span></div>
       <h3>Bedok</h3><p>Partly Cloudy (Day)</p><small>Valid until <b>1:30 pm</b></small></article>
@@ -70,9 +79,9 @@
 <article class="card" data-area="bukit timah" data-forecast="partly cloudy (day)" data-label="Bukit Timah" data-condition="Partly Cloudy (Day)" data-lat="1.325" data-lng="103.791">
       <div class="cardtop"><span class="icon cloud" aria-hidden="true">⛅</span><span class="tag">AREA FORECAST</span></div>
       <h3>Bukit Timah</h3><p>Partly Cloudy (Day)</p><small>Valid until <b>1:30 pm</b></small></article>
-<article class="card" data-area="central water catchment" data-forecast="showers" data-label="Central Water Catchment" data-condition="Showers" data-lat="1.38" data-lng="103.805">
-      <div class="cardtop"><span class="icon rain" aria-hidden="true">🌧️</span><span class="tag">AREA FORECAST</span></div>
-      <h3>Central Water Catchment</h3><p>Showers</p><small>Valid until <b>1:30 pm</b></small></article>
+<article class="card" data-area="central water catchment" data-forecast="partly cloudy (day)" data-label="Central Water Catchment" data-condition="Partly Cloudy (Day)" data-lat="1.38" data-lng="103.805">
+      <div class="cardtop"><span class="icon cloud" aria-hidden="true">⛅</span><span class="tag">AREA FORECAST</span></div>
+      <h3>Central Water Catchment</h3><p>Partly Cloudy (Day)</p><small>Valid until <b>1:30 pm</b></small></article>
 <article class="card" data-area="changi" data-forecast="partly cloudy (day)" data-label="Changi" data-condition="Partly Cloudy (Day)" data-lat="1.357" data-lng="103.987">
       <div class="cardtop"><span class="icon cloud" aria-hidden="true">⛅</span><span class="tag">AREA FORECAST</span></div>
       <h3>Changi</h3><p>Partly Cloudy (Day)</p><small>Valid until <b>1:30 pm</b></small></article>
@@ -109,9 +118,9 @@
 <article class="card" data-area="lim chu kang" data-forecast="partly cloudy (day)" data-label="Lim Chu Kang" data-condition="Partly Cloudy (Day)" data-lat="1.423" data-lng="103.717332">
       <div class="cardtop"><span class="icon cloud" aria-hidden="true">⛅</span><span class="tag">AREA FORECAST</span></div>
       <h3>Lim Chu Kang</h3><p>Partly Cloudy (Day)</p><small>Valid until <b>1:30 pm</b></small></article>
-<article class="card" data-area="mandai" data-forecast="showers" data-label="Mandai" data-condition="Showers" data-lat="1.419" data-lng="103.812">
-      <div class="cardtop"><span class="icon rain" aria-hidden="true">🌧️</span><span class="tag">AREA FORECAST</span></div>
-      <h3>Mandai</h3><p>Showers</p><small>Valid until <b>1:30 pm</b></small></article>
+<article class="card" data-area="mandai" data-forecast="partly cloudy (day)" data-label="Mandai" data-condition="Partly Cloudy (Day)" data-lat="1.419" data-lng="103.812">
+      <div class="cardtop"><span class="icon cloud" aria-hidden="true">⛅</span><span class="tag">AREA FORECAST</span></div>
+      <h3>Mandai</h3><p>Partly Cloudy (Day)</p><small>Valid until <b>1:30 pm</b></small></article>
 <article class="card" data-area="marine parade" data-forecast="partly cloudy (day)" data-label="Marine Parade" data-condition="Partly Cloudy (Day)" data-lat="1.297" data-lng="103.891">
       <div class="cardtop"><span class="icon cloud" aria-hidden="true">⛅</span><span class="tag">AREA FORECAST</span></div>
       <h3>Marine Parade</h3><p>Partly Cloudy (Day)</p><small>Valid until <b>1:30 pm</b></small></article>
@@ -139,12 +148,12 @@
 <article class="card" data-area="queenstown" data-forecast="partly cloudy (day)" data-label="Queenstown" data-condition="Partly Cloudy (Day)" data-lat="1.291" data-lng="103.78576">
       <div class="cardtop"><span class="icon cloud" aria-hidden="true">⛅</span><span class="tag">AREA FORECAST</span></div>
       <h3>Queenstown</h3><p>Partly Cloudy (Day)</p><small>Valid until <b>1:30 pm</b></small></article>
-<article class="card" data-area="seletar" data-forecast="showers" data-label="Seletar" data-condition="Showers" data-lat="1.404" data-lng="103.869">
-      <div class="cardtop"><span class="icon rain" aria-hidden="true">🌧️</span><span class="tag">AREA FORECAST</span></div>
-      <h3>Seletar</h3><p>Showers</p><small>Valid until <b>1:30 pm</b></small></article>
-<article class="card" data-area="sembawang" data-forecast="showers" data-label="Sembawang" data-condition="Showers" data-lat="1.445" data-lng="103.818495">
-      <div class="cardtop"><span class="icon rain" aria-hidden="true">🌧️</span><span class="tag">AREA FORECAST</span></div>
-      <h3>Sembawang</h3><p>Showers</p><small>Valid until <b>1:30 pm</b></small></article>
+<article class="card" data-area="seletar" data-forecast="partly cloudy (day)" data-label="Seletar" data-condition="Partly Cloudy (Day)" data-lat="1.404" data-lng="103.869">
+      <div class="cardtop"><span class="icon cloud" aria-hidden="true">⛅</span><span class="tag">AREA FORECAST</span></div>
+      <h3>Seletar</h3><p>Partly Cloudy (Day)</p><small>Valid until <b>1:30 pm</b></small></article>
+<article class="card" data-area="sembawang" data-forecast="partly cloudy (day)" data-label="Sembawang" data-condition="Partly Cloudy (Day)" data-lat="1.445" data-lng="103.818495">
+      <div class="cardtop"><span class="icon cloud" aria-hidden="true">⛅</span><span class="tag">AREA FORECAST</span></div>
+      <h3>Sembawang</h3><p>Partly Cloudy (Day)</p><small>Valid until <b>1:30 pm</b></small></article>
 <article class="card" data-area="sengkang" data-forecast="partly cloudy (day)" data-label="Sengkang" data-condition="Partly Cloudy (Day)" data-lat="1.384" data-lng="103.891443">
       <div class="cardtop"><span class="icon cloud" aria-hidden="true">⛅</span><span class="tag">AREA FORECAST</span></div>
       <h3>Sengkang</h3><p>Partly Cloudy (Day)</p><small>Valid until <b>1:30 pm</b></small></article>
@@ -181,29 +190,38 @@
 <article class="card" data-area="western water catchment" data-forecast="partly cloudy (day)" data-label="Western Water Catchment" data-condition="Partly Cloudy (Day)" data-lat="1.405" data-lng="103.689">
       <div class="cardtop"><span class="icon cloud" aria-hidden="true">⛅</span><span class="tag">AREA FORECAST</span></div>
       <h3>Western Water Catchment</h3><p>Partly Cloudy (Day)</p><small>Valid until <b>1:30 pm</b></small></article>
-<article class="card" data-area="woodlands" data-forecast="showers" data-label="Woodlands" data-condition="Showers" data-lat="1.432" data-lng="103.786528">
-      <div class="cardtop"><span class="icon rain" aria-hidden="true">🌧️</span><span class="tag">AREA FORECAST</span></div>
-      <h3>Woodlands</h3><p>Showers</p><small>Valid until <b>1:30 pm</b></small></article>
-<article class="card" data-area="yishun" data-forecast="showers" data-label="Yishun" data-condition="Showers" data-lat="1.418" data-lng="103.839">
-      <div class="cardtop"><span class="icon rain" aria-hidden="true">🌧️</span><span class="tag">AREA FORECAST</span></div>
-      <h3>Yishun</h3><p>Showers</p><small>Valid until <b>1:30 pm</b></small></article></div>
+<article class="card" data-area="woodlands" data-forecast="partly cloudy (day)" data-label="Woodlands" data-condition="Partly Cloudy (Day)" data-lat="1.432" data-lng="103.786528">
+      <div class="cardtop"><span class="icon cloud" aria-hidden="true">⛅</span><span class="tag">AREA FORECAST</span></div>
+      <h3>Woodlands</h3><p>Partly Cloudy (Day)</p><small>Valid until <b>1:30 pm</b></small></article>
+<article class="card" data-area="yishun" data-forecast="partly cloudy (day)" data-label="Yishun" data-condition="Partly Cloudy (Day)" data-lat="1.418" data-lng="103.839">
+      <div class="cardtop"><span class="icon cloud" aria-hidden="true">⛅</span><span class="tag">AREA FORECAST</span></div>
+      <h3>Yishun</h3><p>Partly Cloudy (Day)</p><small>Valid until <b>1:30 pm</b></small></article></div>
 <div class="map-panel" id="map-panel" hidden><div class="map-legend" aria-hidden="true"><span><i class="key sun"></i>Fair</span><span><i class="key cloud"></i>Cloudy</span><span><i class="key rain"></i>Rain</span><span><i class="key wind"></i>Wind / haze</span></div><div id="wx-map" role="region" aria-label="Singapore map of 2-hour area forecasts"></div></div>
 <p class="muted" id="result-count" aria-live="polite">Showing 47 areas</p></section>
 <footer><span>Source: National Environment Agency via data.gov.sg</span><span>Forecasts are expected conditions, not live sensor readings.</span></footer></main>
+<script type="application/json" id="embedded-forecast">{"updatedAt":"2026-12-03T11:56:28.974+08:00","validUntil":"2026-12-03T13:30:00+08:00","areas":[{"area":"Ang Mo Kio","forecast":"Partly Cloudy (Day)","latitude":1.375,"longitude":103.839},{"area":"Bedok","forecast":"Partly Cloudy (Day)","latitude":1.321,"longitude":103.924},{"area":"Bishan","forecast":"Partly Cloudy (Day)","latitude":1.350772,"longitude":103.839},{"area":"Boon Lay","forecast":"Partly Cloudy (Day)","latitude":1.304,"longitude":103.701},{"area":"Bukit Batok","forecast":"Partly Cloudy (Day)","latitude":1.353,"longitude":103.754},{"area":"Bukit Merah","forecast":"Partly Cloudy (Day)","latitude":1.277,"longitude":103.819},{"area":"Bukit Panjang","forecast":"Partly Cloudy (Day)","latitude":1.362,"longitude":103.77195},{"area":"Bukit Timah","forecast":"Partly Cloudy (Day)","latitude":1.325,"longitude":103.791},{"area":"Central Water Catchment","forecast":"Partly Cloudy (Day)","latitude":1.38,"longitude":103.805},{"area":"Changi","forecast":"Partly Cloudy (Day)","latitude":1.357,"longitude":103.987},{"area":"Choa Chu Kang","forecast":"Partly Cloudy (Day)","latitude":1.377,"longitude":103.745},{"area":"City","forecast":"Partly Cloudy (Day)","latitude":1.292,"longitude":103.844},{"area":"Clementi","forecast":"Partly Cloudy (Day)","latitude":1.315,"longitude":103.76},{"area":"Geylang","forecast":"Partly Cloudy (Day)","latitude":1.318,"longitude":103.884},{"area":"Hougang","forecast":"Partly Cloudy (Day)","latitude":1.361218,"longitude":103.886},{"area":"Jalan Bahar","forecast":"Partly Cloudy (Day)","latitude":1.347,"longitude":103.67},{"area":"Jurong East","forecast":"Partly Cloudy (Day)","latitude":1.326,"longitude":103.737},{"area":"Jurong Island","forecast":"Partly Cloudy (Day)","latitude":1.266,"longitude":103.699},{"area":"Jurong West","forecast":"Partly Cloudy (Day)","latitude":1.34039,"longitude":103.705},{"area":"Kallang","forecast":"Partly Cloudy (Day)","latitude":1.312,"longitude":103.862},{"area":"Lim Chu Kang","forecast":"Partly Cloudy (Day)","latitude":1.423,"longitude":103.717332},{"area":"Mandai","forecast":"Partly Cloudy (Day)","latitude":1.419,"longitude":103.812},{"area":"Marine Parade","forecast":"Partly Cloudy (Day)","latitude":1.297,"longitude":103.891},{"area":"Novena","forecast":"Partly Cloudy (Day)","latitude":1.327,"longitude":103.826},{"area":"Pasir Ris","forecast":"Partly Cloudy (Day)","latitude":1.37,"longitude":103.948},{"area":"Paya Lebar","forecast":"Partly Cloudy (Day)","latitude":1.358,"longitude":103.914},{"area":"Pioneer","forecast":"Partly Cloudy (Day)","latitude":1.315,"longitude":103.675},{"area":"Pulau Tekong","forecast":"Partly Cloudy (Day)","latitude":1.403,"longitude":104.053},{"area":"Pulau Ubin","forecast":"Partly Cloudy (Day)","latitude":1.404,"longitude":103.96},{"area":"Punggol","forecast":"Partly Cloudy (Day)","latitude":1.401,"longitude":103.904},{"area":"Queenstown","forecast":"Partly Cloudy (Day)","latitude":1.291,"longitude":103.78576},{"area":"Seletar","forecast":"Partly Cloudy (Day)","latitude":1.404,"longitude":103.869},{"area":"Sembawang","forecast":"Partly Cloudy (Day)","latitude":1.445,"longitude":103.818495},{"area":"Sengkang","forecast":"Partly Cloudy (Day)","latitude":1.384,"longitude":103.891443},{"area":"Sentosa","forecast":"Partly Cloudy (Day)","latitude":1.243,"longitude":103.832},{"area":"Serangoon","forecast":"Partly Cloudy (Day)","latitude":1.357,"longitude":103.865},{"area":"Southern Islands","forecast":"Partly Cloudy (Day)","latitude":1.208,"longitude":103.842},{"area":"Sungei Kadut","forecast":"Partly Cloudy (Day)","latitude":1.413,"longitude":103.756},{"area":"Tampines","forecast":"Partly Cloudy (Day)","latitude":1.345,"longitude":103.944},{"area":"Tanglin","forecast":"Partly Cloudy (Day)","latitude":1.308,"longitude":103.813},{"area":"Tengah","forecast":"Partly Cloudy (Day)","latitude":1.374,"longitude":103.715},{"area":"Toa Payoh","forecast":"Partly Cloudy (Day)","latitude":1.334304,"longitude":103.856327},{"area":"Tuas","forecast":"Partly Cloudy (Day)","latitude":1.294947,"longitude":103.635},{"area":"Western Islands","forecast":"Partly Cloudy (Day)","latitude":1.205926,"longitude":103.746},{"area":"Western Water Catchment","forecast":"Partly Cloudy (Day)","latitude":1.405,"longitude":103.689},{"area":"Woodlands","forecast":"Partly Cloudy (Day)","latitude":1.432,"longitude":103.786528},{"area":"Yishun","forecast":"Partly Cloudy (Day)","latitude":1.418,"longitude":103.839}]}</script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script>
 <script>
 const search = document.getElementById('search');
 const rainFilter = document.getElementById('rain-filter');
-const cards = [...document.querySelectorAll('.area-card, .card')];
+let cards = [...document.querySelectorAll('.area-card, .card')];
 const count = document.getElementById('result-count');
 const grid = document.getElementById('forecast-grid');
 const mapPanel = document.getElementById('map-panel');
 const cardsBtn = document.getElementById('view-cards');
 const mapBtn = document.getElementById('view-map');
+const refreshBtn = document.getElementById('refresh-btn');
+const refreshNote = document.getElementById('refresh-note');
 const VIEW_KEY = 'nea-dashboard-view';
+const API_URL = 'https://api-open.data.gov.sg/v2/real-time/api/two-hr-forecast';
+const REFRESH_MS = 30 * 60 * 1000;
 let rainyOnly = false;
 let map = null;
 let layer = null;
+let mapFitted = false;
+let refreshing = false;
+let liveShown = false;
+let lastAttempt = 0;
 
 function storedView() {
   try { return localStorage.getItem(VIEW_KEY); } catch (error) { return null; }
@@ -215,6 +233,34 @@ function escapeMarker(value) {
   return String(value).replace(/[&<>"']/g, function (ch) {
     return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch];
   });
+}
+function weatherIcon(forecast) {
+  const normalized = String(forecast || '').toLowerCase();
+  if (/thunder|rain|shower|drizzle/.test(normalized)) return ['🌧️', 'rain'];
+  if (normalized.includes('cloud') || normalized.includes('overcast')) return ['⛅', 'cloud'];
+  if (normalized.includes('wind') || normalized.includes('haze')) return ['🌬️', 'wind'];
+  if (normalized.includes('fair') || normalized.includes('sun')) return ['☀️', 'sun'];
+  return ['🌤️', 'default'];
+}
+function formatHm(value) {
+  const date = value ? new Date(value) : new Date();
+  if (Number.isNaN(date.getTime())) return '—';
+  return new Intl.DateTimeFormat('en-SG', {
+    timeZone: 'Asia/Singapore',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23'
+  }).format(date);
+}
+function formatClock(value) {
+  const date = value ? new Date(value) : null;
+  if (!date || Number.isNaN(date.getTime())) return '—';
+  return new Intl.DateTimeFormat('en-SG', {
+    timeZone: 'Asia/Singapore',
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true
+  }).format(date);
 }
 function markerFor(card) {
   if (Object.prototype.hasOwnProperty.call(card, '_marker')) return card._marker;
@@ -274,6 +320,24 @@ function updateCards() {
   count.textContent = 'Showing ' + visible + ' of ' + cards.length + ' areas';
   syncMarkers();
 }
+function redrawMarkers(fit) {
+  if (!map || !layer) return;
+  layer.clearLayers();
+  const bounds = [];
+  for (const card of cards) {
+    const marker = markerFor(card);
+    if (marker) bounds.push(marker.getLatLng());
+  }
+  syncMarkers();
+  if (fit && bounds.length) {
+    map.fitBounds(bounds, { padding: [28, 28], maxZoom: 12 });
+    mapFitted = true;
+  } else if (fit && !mapFitted) {
+    map.setView([1.3521, 103.8198], 11);
+    mapFitted = true;
+  }
+  map.invalidateSize();
+}
 function ensureMap() {
   const mapEl = document.getElementById('wx-map');
   if (!window.L) {
@@ -292,14 +356,7 @@ function ensureMap() {
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
     }).addTo(map);
     layer = L.layerGroup().addTo(map);
-    const bounds = [];
-    for (const card of cards) {
-      const marker = markerFor(card);
-      if (marker) bounds.push(marker.getLatLng());
-    }
-    if (bounds.length) map.fitBounds(bounds, { padding: [28, 28], maxZoom: 12 });
-    else map.setView([1.3521, 103.8198], 11);
-    syncMarkers();
+    redrawMarkers(true);
   }
   map.invalidateSize();
   requestAnimationFrame(function () { map.invalidateSize(); });
@@ -316,6 +373,94 @@ function showView(view, persist) {
   if (persist) storeView(useMap ? 'map' : 'cards');
   if (useMap) ensureMap();
 }
+function cardMarkup(row, validLabel) {
+  const iconPair = weatherIcon(row.forecast);
+  const icon = iconPair[0];
+  const kind = iconPair[1];
+  const area = row.area || '';
+  const forecast = row.forecast || '';
+  const lat = Number(row.latitude);
+  const lng = Number(row.longitude);
+  const coords = Number.isFinite(lat) && Number.isFinite(lng) ? ' data-lat="' + lat + '" data-lng="' + lng + '"' : '';
+  const attrs = ' data-area="' + escapeMarker(area.toLowerCase()) + '" data-forecast="' + escapeMarker(forecast.toLowerCase()) + '" data-label="' + escapeMarker(area) + '" data-condition="' + escapeMarker(forecast) + '"' + coords;
+  if (document.body.dataset.cards === 'compact') {
+    return '<article class="card"' + attrs + '><div class="cardtop"><span class="icon ' + kind + '" aria-hidden="true">' + icon + '</span><span class="tag">AREA FORECAST</span></div><h3>' + escapeMarker(area) + '</h3><p>' + escapeMarker(forecast) + '</p><small>Valid until <b>' + escapeMarker(validLabel) + '</b></small></article>';
+  }
+  return '<article class="area-card"' + attrs + '><div class="card-top"><span class="weather-icon ' + kind + '" aria-hidden="true">' + icon + '</span><span class="area-tag">AREA FORECAST</span></div><h3>' + escapeMarker(area) + '</h3><p class="condition">' + escapeMarker(forecast) + '</p><p class="card-foot">Valid until <strong>' + escapeMarker(validLabel) + '</strong></p></article>';
+}
+function replaceForecast(areas, validLabel) {
+  grid.innerHTML = areas.length ? areas.map(function (row) { return cardMarkup(row, validLabel); }).join('') : '<p class="empty">No forecast data.</p>';
+  cards = [...grid.querySelectorAll('.area-card, .card')];
+  updateCards();
+  redrawMarkers(false);
+}
+function setNote(text, kind) {
+  refreshNote.textContent = text;
+  refreshNote.className = 'refresh-note' + (kind ? ' ' + kind : '');
+  refreshBtn.disabled = kind === 'loading';
+  refreshBtn.setAttribute('aria-busy', kind === 'loading' ? 'true' : 'false');
+}
+function paintSummary(areas, when, validLabel) {
+  const rain = areas.filter(function (row) { return weatherIcon(row.forecast)[1] === 'rain'; }).length;
+  document.getElementById('area-count').textContent = String(areas.length);
+  const rainEl = document.getElementById('rain-count');
+  if (document.body.dataset.cards === 'compact') rainEl.textContent = rain + ' areas';
+  else rainEl.innerHTML = String(rain) + ' <span class="stat-unit">areas</span>';
+  document.getElementById('updated-at').textContent = 'Updated ' + formatHm(when) + ' (SGT)';
+  document.getElementById('updated-at').dataset.source = liveShown ? 'live' : 'saved';
+  document.getElementById('snapshot-label').textContent = formatHm(when) + ' SGT';
+  const validLine = document.getElementById('valid-line');
+  validLine.textContent = (document.body.dataset.cards === 'compact' ? 'Valid until ' : 'Forecast valid until ') + validLabel;
+}
+function applyPayload(payload, stamp) {
+  const data = payload.data || {};
+  const item = (data.items || [])[0] || {};
+  const coordinates = new Map((data.area_metadata || []).map(function (area) {
+    return [area.name, area.label_location || {}];
+  }));
+  const areas = (item.forecasts || []).map(function (row) {
+    const point = coordinates.get(row.area) || {};
+    return { area: row.area || '', forecast: row.forecast || '', latitude: point.latitude, longitude: point.longitude };
+  }).filter(function (row) { return row.area; }).sort(function (a, b) { return a.area.localeCompare(b.area); });
+  if (!areas.length) throw new Error('No forecasts');
+  const validLabel = formatClock(item.valid_period && item.valid_period.end);
+  const when = item.update_timestamp || stamp;
+  replaceForecast(areas, validLabel);
+  liveShown = true;
+  paintSummary(areas, when, validLabel);
+  document.getElementById('updated-at').dataset.source = 'live';
+}
+function restoreEmbedded() {
+  if (cards.length) return;
+  const embedded = document.getElementById('embedded-forecast');
+  if (!embedded) return;
+  const saved = JSON.parse(embedded.textContent);
+  const areas = saved.areas || [];
+  const validLabel = formatClock(saved.validUntil);
+  replaceForecast(areas, validLabel);
+  paintSummary(areas, saved.updatedAt, validLabel);
+}
+async function refreshForecast() {
+  if (refreshing) return;
+  refreshing = true;
+  lastAttempt = Date.now();
+  setNote('Refreshing…', 'loading');
+  try {
+    const response = await fetch(API_URL, { cache: 'no-store' });
+    if (!response.ok) throw new Error('HTTP ' + response.status);
+    const payload = await response.json();
+    if (!payload || payload.code !== 0) throw new Error((payload && payload.errorMsg) || 'API error');
+    applyPayload(payload, new Date().toISOString());
+    setNote('', '');
+  } catch (error) {
+    try { restoreEmbedded(); } catch (restoreError) {}
+    setNote(liveShown ? 'Could not refresh. Showing the last update.' : 'Could not refresh. Showing the saved forecast.', 'error');
+  } finally {
+    refreshing = false;
+    refreshBtn.disabled = false;
+    refreshBtn.setAttribute('aria-busy', 'false');
+  }
+}
 search.addEventListener('input', updateCards);
 rainFilter.addEventListener('click', function () {
   rainyOnly = !rainyOnly;
@@ -325,5 +470,12 @@ rainFilter.addEventListener('click', function () {
 });
 cardsBtn.addEventListener('click', function () { showView('cards', true); });
 mapBtn.addEventListener('click', function () { showView('map', true); });
+refreshBtn.addEventListener('click', refreshForecast);
+document.addEventListener('visibilitychange', function () {
+  if (document.visibilityState === 'visible' && Date.now() - lastAttempt >= REFRESH_MS) refreshForecast();
+});
 showView(document.documentElement.classList.contains('view-map') || storedView() === 'map' ? 'map' : 'cards', false);
+refreshForecast();
+setInterval(refreshForecast, REFRESH_MS);
+
 </script></body></html>
