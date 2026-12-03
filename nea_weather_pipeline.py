@@ -14,6 +14,185 @@ from urllib.error import URLError
 from urllib.request import Request, urlopen
 
 API_URL = "https://api-open.data.gov.sg/v2/real-time/api/two-hr-forecast"
+LEAFLET_CSS = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+LEAFLET_JS = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+LEAFLET_CSS_SRI = "sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+LEAFLET_JS_SRI = "sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+MAP_CSS = """
+    #forecast-grid[hidden], .area-card[hidden], .card[hidden], #map-panel[hidden] { display: none !important; }
+    html.view-map #forecast-grid { display: none !important; }
+    html.view-map #map-panel { display: flex !important; }
+    .view-row { display: flex; align-items: center; margin: 0 0 14px; }
+    .view-toggle { display: inline-flex; padding: 3px; gap: 2px; border: 1px solid #d7e2eb; border-radius: 11px; background: #fff; }
+    .view-btn { padding: 7px 14px; border: 0; border-radius: 8px; background: transparent; color: #35516c; font: inherit; cursor: pointer; }
+    .view-btn.active { background: #e4f4f1; color: #086a66; font-weight: 700; }
+    .view-btn:focus-visible { outline: 2px solid #117c78; outline-offset: 2px; }
+    .map-panel { display: flex; flex-direction: column; height: min(72vh, 700px); min-height: 480px; border: 1px solid var(--line); border-radius: 17px; overflow: hidden; background: #fff; box-shadow: 0 4px 14px rgba(16,42,67,.035); }
+    .map-legend { display: flex; flex-wrap: wrap; gap: 8px 14px; padding: 10px 14px; border-bottom: 1px solid var(--line); background: #fff; color: #35516c; font-size: 12px; }
+    .map-legend .key { display: inline-block; width: 9px; height: 9px; margin-right: 5px; border-radius: 50%; }
+    .map-legend .sun { background: #e2b000; }
+    .map-legend .cloud { background: #6f9aa3; }
+    .map-legend .rain { background: #3b82c4; }
+    .map-legend .wind { background: #3d9a78; }
+    #wx-map { flex: 1; width: 100%; min-height: 0; background: #d5e4ee; }
+    #wx-map img { max-width: none; }
+    .leaflet-container { font: inherit; }
+    .leaflet-div-icon.wx-icon { background: transparent; border: none; }
+    .wx-pin { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; border: 2px solid #fff; background: #edf5fb; box-shadow: 0 2px 8px rgba(16,42,67,.35); font-size: 18px; line-height: 1; }
+    .wx-pin.rain { background: #d6e6f8; box-shadow: 0 0 0 2px #3b82c4, 0 2px 8px rgba(16,42,67,.28); }
+    .wx-pin.sun { background: #ffe8a3; box-shadow: 0 0 0 2px #e2b000, 0 2px 8px rgba(16,42,67,.28); }
+    .wx-pin.cloud { background: #e7f3f4; box-shadow: 0 0 0 2px #6f9aa3, 0 2px 8px rgba(16,42,67,.28); }
+    .wx-pin.wind { background: #d9f0e6; box-shadow: 0 0 0 2px #3d9a78, 0 2px 8px rgba(16,42,67,.28); }
+    .wx-pop { display: flex; flex-direction: column; gap: 2px; min-width: 132px; color: #102a43; }
+    .wx-pop strong { font-size: 14px; letter-spacing: -.01em; }
+    .wx-pop span { color: #42627a; font-size: 13px; }
+    .leaflet-popup-content { margin: 10px 12px; }
+    .leaflet-popup-content-wrapper { border-radius: 12px; }
+    .leaflet-tooltip { padding: 4px 8px; border: 0; border-radius: 8px; background: #102a43; color: #fff; font: 12px/1.35 Inter, system-ui, sans-serif; box-shadow: none; }
+    .leaflet-tooltip-top::before { border-top-color: #102a43; }
+    .map-fallback { margin: auto; padding: 28px 18px; color: var(--muted); text-align: center; }
+    @media (max-width: 650px) {
+      .view-toggle { width: 100%; }
+      .view-btn { flex: 1; }
+      .map-panel { height: 70vh; min-height: 420px; }
+    }
+"""
+MAP_SCRIPT = """
+const search = document.getElementById('search');
+const rainFilter = document.getElementById('rain-filter');
+const cards = [...document.querySelectorAll('.area-card, .card')];
+const count = document.getElementById('result-count');
+const grid = document.getElementById('forecast-grid');
+const mapPanel = document.getElementById('map-panel');
+const cardsBtn = document.getElementById('view-cards');
+const mapBtn = document.getElementById('view-map');
+const VIEW_KEY = 'nea-dashboard-view';
+let rainyOnly = false;
+let map = null;
+let layer = null;
+
+function storedView() {
+  try { return localStorage.getItem(VIEW_KEY); } catch (error) { return null; }
+}
+function storeView(view) {
+  try { localStorage.setItem(VIEW_KEY, view); } catch (error) {}
+}
+function escapeMarker(value) {
+  return String(value).replace(/[&<>"']/g, function (ch) {
+    return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch];
+  });
+}
+function markerFor(card) {
+  if (Object.prototype.hasOwnProperty.call(card, '_marker')) return card._marker;
+  const lat = Number(card.dataset.lat);
+  const lng = Number(card.dataset.lng);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || !window.L) {
+    card._marker = null;
+    return null;
+  }
+  const iconEl = card.querySelector('.weather-icon, .icon');
+  const icon = iconEl ? iconEl.textContent.trim() : '🌤️';
+  const kind = iconEl ? (['rain', 'sun', 'cloud', 'wind'].find(function (name) { return iconEl.classList.contains(name); }) || 'default') : 'default';
+  const label = card.dataset.label || 'Area';
+  const condition = card.dataset.condition || '';
+  const marker = L.marker([lat, lng], {
+    icon: L.divIcon({
+      className: 'wx-icon',
+      html: '<div class="wx-pin ' + kind + '">' + escapeMarker(icon) + '</div>',
+      iconSize: [36, 36],
+      iconAnchor: [18, 18],
+      popupAnchor: [0, -16]
+    }),
+    title: label + (condition ? ' — ' + condition : ''),
+    alt: label + (condition ? ', ' + condition : ''),
+    keyboard: true,
+    riseOnHover: true
+  });
+  const popup = document.createElement('div');
+  popup.className = 'wx-pop';
+  const title = document.createElement('strong');
+  title.textContent = label;
+  const detail = document.createElement('span');
+  detail.textContent = (icon ? icon + ' ' : '') + condition;
+  popup.append(title, detail);
+  marker.bindPopup(popup);
+  marker.bindTooltip(label + (condition ? ' — ' + condition : ''), { direction: 'top', offset: [0, -14], opacity: 1 });
+  card._marker = marker;
+  return marker;
+}
+function syncMarkers() {
+  if (!layer) return;
+  for (const card of cards) {
+    if (!card._marker) continue;
+    const onMap = layer.hasLayer(card._marker);
+    if (card.hidden && onMap) layer.removeLayer(card._marker);
+    if (!card.hidden && !onMap) card._marker.addTo(layer);
+  }
+}
+function updateCards() {
+  const query = search.value.trim().toLowerCase();
+  let visible = 0;
+  for (const card of cards) {
+    const matches = (card.dataset.area || '').includes(query) && (!rainyOnly || /rain|shower|thunder|drizzle/.test(card.dataset.forecast || ''));
+    card.hidden = !matches;
+    if (matches) visible += 1;
+  }
+  count.textContent = 'Showing ' + visible + ' of ' + cards.length + ' areas';
+  syncMarkers();
+}
+function ensureMap() {
+  const mapEl = document.getElementById('wx-map');
+  if (!window.L) {
+    if (!mapEl.querySelector('.map-fallback')) {
+      const note = document.createElement('p');
+      note.className = 'map-fallback';
+      note.textContent = 'The map could not be loaded. A network connection is needed to show Singapore and the area markers. The card view still works.';
+      mapEl.appendChild(note);
+    }
+    return;
+  }
+  if (!map) {
+    map = L.map(mapEl, { scrollWheelZoom: true });
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+    }).addTo(map);
+    layer = L.layerGroup().addTo(map);
+    const bounds = [];
+    for (const card of cards) {
+      const marker = markerFor(card);
+      if (marker) bounds.push(marker.getLatLng());
+    }
+    if (bounds.length) map.fitBounds(bounds, { padding: [28, 28], maxZoom: 12 });
+    else map.setView([1.3521, 103.8198], 11);
+    syncMarkers();
+  }
+  map.invalidateSize();
+  requestAnimationFrame(function () { map.invalidateSize(); });
+}
+function showView(view, persist) {
+  const useMap = view === 'map';
+  document.documentElement.classList.toggle('view-map', useMap);
+  grid.hidden = useMap;
+  mapPanel.hidden = !useMap;
+  cardsBtn.classList.toggle('active', !useMap);
+  mapBtn.classList.toggle('active', useMap);
+  cardsBtn.setAttribute('aria-pressed', String(!useMap));
+  mapBtn.setAttribute('aria-pressed', String(useMap));
+  if (persist) storeView(useMap ? 'map' : 'cards');
+  if (useMap) ensureMap();
+}
+search.addEventListener('input', updateCards);
+rainFilter.addEventListener('click', function () {
+  rainyOnly = !rainyOnly;
+  rainFilter.setAttribute('aria-pressed', String(rainyOnly));
+  rainFilter.classList.toggle('active', rainyOnly);
+  updateCards();
+});
+cardsBtn.addEventListener('click', function () { showView('cards', true); });
+mapBtn.addEventListener('click', function () { showView('map', true); });
+showView(document.documentElement.classList.contains('view-map') || storedView() === 'map' ? 'map' : 'cards', false);
+"""
 
 
 def fetch_forecast() -> dict:
@@ -90,8 +269,15 @@ def build_dashboard(db_path: Path, output_path: Path) -> int:
     cards = []
     for row in rows:
         icon, kind = weather_icon(row["forecast"])
+        lat = row["latitude"]
+        lng = row["longitude"]
+        coord_attrs = ""
+        if isinstance(lat, (int, float)) and isinstance(lng, (int, float)):
+            coord_attrs = f' data-lat="{lat}" data-lng="{lng}"'
         cards.append(f"""<article class="area-card" data-area="{html.escape(row['area'].lower(), quote=True)}"
-            data-forecast="{html.escape(row['forecast'].lower(), quote=True)}">
+            data-forecast="{html.escape(row['forecast'].lower(), quote=True)}"
+            data-label="{html.escape(row['area'], quote=True)}"
+            data-condition="{html.escape(row['forecast'], quote=True)}"{coord_attrs}>
           <div class="card-top"><span class="weather-icon {kind}" aria-hidden="true">{icon}</span>
             <span class="area-tag">AREA FORECAST</span></div>
           <h3>{html.escape(row['area'])}</h3>
@@ -108,6 +294,7 @@ def build_dashboard(db_path: Path, output_path: Path) -> int:
   <meta http-equiv="refresh" content="3600">
   <meta name="description" content="Latest 2-hour weather forecast across Singapore, from NEA via data.gov.sg.">
   <title>Singapore Weather · NEA 2-hour forecast</title>
+  <link rel="stylesheet" href="{LEAFLET_CSS}" integrity="{LEAFLET_CSS_SRI}" crossorigin="anonymous">
   <style>
     :root {{ color-scheme: light; --ink:#102a43; --muted:#627d98; --line:#e3ebf2; --teal:#117c78; }}
     * {{ box-sizing:border-box; }}
@@ -154,7 +341,11 @@ def build_dashboard(db_path: Path, output_path: Path) -> int:
     @media (max-width:650px) {{ .page {{ width:min(100% - 26px,1180px); padding-top:20px; }} .hero {{ padding:26px 23px; border-radius:19px; }} .stats {{ gap:9px; }} .stat {{ padding:13px; min-height:82px; }} .stat-value {{ font-size:20px; }} .section-head {{ align-items:stretch; flex-direction:column; }} .tools {{ width:100%; }} .search {{ flex:1; min-width:0; }} .grid {{ grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }} .area-card {{ padding:13px; min-height:162px; }} footer {{ flex-direction:column; }} }}
     @media (max-width:390px) {{ .stats {{ grid-template-columns:1fr; }} .grid {{ grid-template-columns:1fr; }} }}
     @media (prefers-reduced-motion:reduce) {{ *,*::before,*::after {{ transition:none !important; scroll-behavior:auto !important; }} }}
+    {MAP_CSS}
   </style>
+  <script>
+    try {{ if (localStorage.getItem('nea-dashboard-view') === 'map') document.documentElement.classList.add('view-map'); }} catch (e) {{}}
+  </script>
 </head>
 <body>
   <main class="page">
@@ -174,34 +365,24 @@ def build_dashboard(db_path: Path, output_path: Path) -> int:
       <div class="section-head"><div><h2 id="areas-title">Forecast by area</h2><p class="section-note">Search for an area or filter to rainy conditions.</p></div>
         <div class="tools"><input class="search" id="search" type="search" placeholder="Search areas…" aria-label="Search forecast areas"><button class="filter" id="rain-filter" type="button" aria-pressed="false">☂ Rain only</button></div>
       </div>
+      <div class="view-row">
+        <div class="view-toggle" role="group" aria-label="Dashboard view">
+          <button class="view-btn active" id="view-cards" type="button" aria-pressed="true">Cards</button>
+          <button class="view-btn" id="view-map" type="button" aria-pressed="false">Map</button>
+        </div>
+      </div>
       <div class="grid" id="forecast-grid">{card_markup or '<div class="empty">No forecast data yet. Run the pipeline to fetch the latest NEA forecast.</div>'}</div>
+      <div class="map-panel" id="map-panel" hidden>
+        <div class="map-legend" aria-hidden="true"><span><i class="key sun"></i>Fair</span><span><i class="key cloud"></i>Cloudy</span><span><i class="key rain"></i>Rain</span><span><i class="key wind"></i>Wind / haze</span></div>
+        <div id="wx-map" role="region" aria-label="Singapore map of 2-hour area forecasts"></div>
+      </div>
       <p class="section-note" id="result-count" aria-live="polite" style="margin-top:13px">Showing {len(rows)} areas</p>
     </section>
     <footer><span>Source: National Environment Agency via data.gov.sg</span><span>Forecasts describe expected conditions; they are not live sensor readings.</span></footer>
   </main>
+  <script src="{LEAFLET_JS}" integrity="{LEAFLET_JS_SRI}" crossorigin="anonymous"></script>
   <script>
-    const search = document.getElementById('search');
-    const rainFilter = document.getElementById('rain-filter');
-    const cards = [...document.querySelectorAll('.area-card')];
-    const count = document.getElementById('result-count');
-    let rainyOnly = false;
-    function updateCards() {{
-      const query = search.value.trim().toLowerCase();
-      let visible = 0;
-      for (const card of cards) {{
-        const matches = card.dataset.area.includes(query) && (!rainyOnly || /rain|shower|thunder|drizzle/.test(card.dataset.forecast));
-        card.hidden = !matches;
-        if (matches) visible++;
-      }}
-      count.textContent = `Showing ${{visible}} of ${{cards.length}} areas`;
-    }}
-    search.addEventListener('input', updateCards);
-    rainFilter.addEventListener('click', () => {{
-      rainyOnly = !rainyOnly;
-      rainFilter.setAttribute('aria-pressed', String(rainyOnly));
-      rainFilter.classList.toggle('active', rainyOnly);
-      updateCards();
-    }});
+    {MAP_SCRIPT}
   </script>
 </body>
 </html>"""
